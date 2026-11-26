@@ -1,0 +1,20 @@
+sensor_id,site_name,borough,site_type,latitude,longitude,pollutant
+673,CCNY,Manhattan,neighborhood,40.8197,-73.9481,pm25
+1097,Manhattan/IS143,Manhattan,neighborhood,40.8492,-73.9319,pm25
+1102,Bronx - IS52,Bronx,neighborhood,40.8161,-73.9022,pm25
+1146,Bronx - IS74,Bronx,neighborhood,40.8147,-73.8867,pm25
+1662910,Morrisania,Bronx,neighborhood,40.8367,-73.9214,pm25
+1128,Bklyn - PS 314,Brooklyn,neighborhood,40.6418,-74.0187,pm25
+1145,Bklyn - PS274,Brooklyn,neighborhood,40.6944,-73.9286,pm25
+1103,Maspeth,Queens,neighborhood,40.7269,-73.8933,pm25
+1152,Queens,Queens,neighborhood,40.7375,-73.8244,pm25
+25520,Queens Near-road,Queens,near-road,40.7393,-73.8177,pm25
+2780575,Port Richmond,Staten Island,neighborhood,40.6331,-74.1372,pm25
+671,CCNY,Manhattan,neighborhood,40.8197,-73.9481,o3
+1098,Bronx - IS52,Bronx,neighborhood,40.8161,-73.9022,o3
+1147,Pfizer Lab,Bronx,neighborhood,40.868,-73.8782,o3
+1106,Queens,Queens,neighborhood,40.7375,-73.8244,o3
+2644,Bayonne,NJ,neighborhood,40.6703,-74.1261,no2
+3951,Elizabeth Trailer,NJ,neighborhood,40.6414,-74.2084,no2
+1535,Fort Lee Near Road,NJ,near-road,40.8535,-73.9661,no2
+23341,Jersey City,NJ,neighborhood,40.7317,-74.0666,no2

@@ -1,0 +1,14 @@
+source,site_id,pollutant,valid_from,valid_to,note
+EPA AQS,36-005-0110,no2,2019-01-01,,coverage 89.3 pct on 25.11.2026
+EPA AQS,36-005-0133,no2,2019-01-01,,coverage 96.2 pct on 25.11.2026
+EPA AQS,36-081-0124,no2,2019-01-01,,coverage 93.1 pct on 25.11.2026
+EPA AQS,36-081-0125,no2,2019-01-01,,coverage 92.3 pct on 25.11.2026
+OpenAQ,1106,o3,2019-01-01,,coverage 76.3 pct on 25.11.2026
+OpenAQ,1147,o3,2019-01-01,,coverage 80.3 pct on 25.11.2026
+OpenAQ,671,o3,2019-01-01,,coverage 80.0 pct on 25.11.2026
+EPA AQS,36-005-0110,pm25,2019-01-01,,coverage 98.1 pct on 25.11.2026
+EPA AQS,36-081-0124,pm25,2019-01-01,,coverage 99.3 pct on 25.11.2026
+OpenAQ,1097,pm25,2019-01-01,,coverage 75.3 pct on 25.11.2026
+OpenAQ,1103,pm25,2019-01-01,,coverage 75.9 pct on 25.11.2026
+OpenAQ,1128,pm25,2019-01-01,,coverage 79.5 pct on 25.11.2026
+OpenAQ,673,pm25,2019-01-01,,coverage 76.8 pct on 25.11.2026

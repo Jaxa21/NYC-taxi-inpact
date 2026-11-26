@@ -1,0 +1,172 @@
+{
+  "config_version": "2026-11-26.1",
+  "project": {
+    "start_date": "2019-01-01",
+    "min_coverage_pct": 75
+  },
+  "bronze": {
+    "min_load_ratio": 0.5,
+    "keep_loads": 30
+  },
+  "maintenance": {
+    "vacuum_hours": 168
+  },
+  "calendar": {
+    "covid_start": "2020-03-01",
+    "covid_end": "2021-06-30"
+  },
+  "nyc_counties": {
+    "codes": {
+      "005": "Bronx",
+      "047": "Brooklyn",
+      "061": "Manhattan",
+      "081": "Queens",
+      "085": "Staten Island"
+    }
+  },
+  "epa": {
+    "parameters": {
+      "no2": "42602",
+      "pm25": "88101"
+    },
+    "rules": [
+      {
+        "pollutant": "no2",
+        "unit": "ppb",
+        "standard_like": "%1-hour%",
+        "has_hourly_max": true
+      },
+      {
+        "pollutant": "pm25",
+        "unit": "ug/m3",
+        "standard_like": "%24-hour%",
+        "has_hourly_max": false
+      }
+    ],
+    "time_zones": {
+      "epa_standard_time": "-05:00",
+      "clock_time": "America/New_York"
+    },
+    "download_url": "https://aqs.epa.gov/aqsweb/airdata/daily_{code}_{year}.zip",
+    "monitors_url": "https://aqs.epa.gov/aqsweb/airdata/aqs_monitors.zip"
+  },
+  "nyccas": {
+    "download_url": "https://data.cityofnewyork.us/resource/c3uy-2p5r.csv",
+    "download_limit": 1000000
+  },
+  "taxi": {
+    "limits": {
+      "max_amount_usd": 1000,
+      "max_duration_min": 180,
+      "max_distance_mi": 100,
+      "max_days_outside_period": 1
+    },
+    "amount_tolerance_usd": 0.01,
+    "data_gaps": [
+      {
+        "start": "2022-09-18",
+        "end": "2022-09-18",
+        "note": "Sunday: 3.8 thousand trips instead of about 92 thousand, no event in the city"
+      },
+      {
+        "start": "2023-09-21",
+        "end": "2023-09-24",
+        "note": "2.5-39 thousand trips instead of about 100 thousand"
+      }
+    ],
+    "value_ranges": [
+      {
+        "measure": "usd_per_trip",
+        "min_value": 5.0,
+        "max_value": 100.0,
+        "note": "revenue per trip [USD]"
+      },
+      {
+        "measure": "fare_per_trip",
+        "min_value": 3.0,
+        "max_value": 100.0,
+        "note": "fare per trip [USD]"
+      },
+      {
+        "measure": "miles_per_trip",
+        "min_value": 0.5,
+        "max_value": 20.0,
+        "note": "distance per trip [miles]"
+      },
+      {
+        "measure": "minutes_per_trip",
+        "min_value": 3.0,
+        "max_value": 60.0,
+        "note": "duration per trip [min]"
+      }
+    ],
+    "low_day_share": 0.4,
+    "gap_candidate_days": 120
+  },
+  "air_quality": {
+    "sources": [
+      {
+        "source": "OpenAQ",
+        "priority": 1
+      },
+      {
+        "source": "EPA AQS",
+        "priority": 2
+      }
+    ],
+    "epa_levels": {
+      "pm25_daily_level": 35,
+      "no2_hourly_level": 100
+    }
+  },
+  "analysis": {
+    "settings": {
+      "lockdown_first_month": 4,
+      "lockdown_last_month": 5,
+      "primary_air_source": "OpenAQ",
+      "trend_source": "EPA AQS",
+      "high_no2_percentile": 0.95,
+      "drilldown_first_period": 202501
+    },
+    "pm25_annual_standard": 9,
+    "min_common_days": 200,
+    "pair_sources": [
+      {
+        "pollutant": "pm25",
+        "source": "OpenAQ"
+      },
+      {
+        "pollutant": "no2",
+        "source": "OpenAQ"
+      },
+      {
+        "pollutant": "no2",
+        "source": "EPA AQS"
+      }
+    ]
+  },
+  "freshness": {
+    "limits": [
+      {
+        "domain": "taxi",
+        "max_age_days": 100
+      },
+      {
+        "domain": "OpenAQ",
+        "max_age_days": 7
+      },
+      {
+        "domain": "EPA AQS",
+        "max_age_days": 200
+      },
+      {
+        "domain": "ECB",
+        "max_age_days": 7
+      },
+      {
+        "domain": "World Bank",
+        "max_age_days": 550
+      }
+    ]
+  }
+}
