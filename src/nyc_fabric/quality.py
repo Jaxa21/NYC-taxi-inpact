@@ -2,7 +2,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from nyc_fabric.run import Run
-from nyc_fabric.tables import TABLE_FORMAT
+from nyc_fabric.tables import append_table
 
 CHECK_VIEWS = ("silver.checks", "gold.checks")
 BRONZE_LOADS = "silver.bronze_loads"
@@ -45,8 +45,10 @@ class RunVerification:
 
     def verify(self) -> None:
         self.log_bronze_loads()
-        self.run.require(not self.failed_checks(), f"Checks failed: {self.failed_checks()}")
-        self.run.require(not self.stale_views(), f"Not refreshed in run {self.run.run_id}: {self.stale_views()}")
+        failed = self.failed_checks()
+        self.run.require(not failed, f"Checks failed: {failed}")
+        stale = self.stale_views()
+        self.run.require(not stale, f"Not refreshed in run {self.run.run_id}: {stale}")
 
 
 class QualityFlagHistory:
@@ -55,6 +57,6 @@ class QualityFlagHistory:
 
     def append(self) -> None:
         flags = self.spark.table(FLAGS).withColumn("flagged_at", F.current_timestamp())
-        flags.write.format(TABLE_FORMAT).mode("append").saveAsTable(FLAG_HISTORY)
+        append_table(flags, FLAG_HISTORY)
         for flag in flags.orderBy("check_name", "subject").collect():
             self.run.log.warning(f"{flag.check_name} – {flag.subject}: {flag.detail}")

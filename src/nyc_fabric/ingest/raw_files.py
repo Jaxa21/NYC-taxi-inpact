@@ -5,7 +5,7 @@ import requests
 from pyspark.sql import DataFrame, Row, SparkSession
 from pyspark.sql import functions as F
 
-from nyc_fabric.tables import TABLE_FORMAT
+from nyc_fabric.tables import append_table
 
 MANIFEST = "ops.raw_files"
 MANIFEST_SCHEMA = "source string, path string, size long, last_modified string, load_date date, run_id string"
@@ -21,7 +21,7 @@ class RawFileManifest:
         size = int(response.headers.get("Content-Length", len(response.content)))
         row = (source, path, size, response.headers.get("Last-Modified"), self.load_date, self.run_id)
         recorded = self.spark.createDataFrame([row], MANIFEST_SCHEMA).withColumn("recorded_at", F.current_timestamp())
-        recorded.write.format(TABLE_FORMAT).mode("append").saveAsTable(MANIFEST)
+        append_table(recorded, MANIFEST)
 
     def files(self, source: str) -> DataFrame:
         if not self.spark.catalog.tableExists(MANIFEST):

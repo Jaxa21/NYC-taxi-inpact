@@ -10,6 +10,7 @@ from nyc_fabric.ingest.http import NOT_FOUND, HttpClient
 from nyc_fabric.ingest.raw_files import RawFileManifest, RawFileStore
 from nyc_fabric.names import NY_STATE
 from nyc_fabric.run import Run
+from nyc_fabric.tables import read_text_csv
 
 DAILY_SOURCE, MONITORS_SOURCE = "epa_aqs", "epa_aqs_monitors"
 DAILY_TABLE, MONITORS_TABLE = "bronze.epa_aqs_daily", "bronze.epa_aqs_monitors"
@@ -24,30 +25,29 @@ def daily_urls(template: str, codes: list[str], years: range) -> list[str]:
 
 
 def is_unchanged(head: requests.Response, known: Row | None) -> bool:
-    reported = (head.headers.get("Content-Length"), head.headers.get("Last-Modified"))
-    return known is not None and reported[1] is not None and reported == (str(known["size"]), known["last_modified"])
+    size, last_modified = head.headers.get("Content-Length"), head.headers.get("Last-Modified")
+    if known is None or last_modified is None:
+        return False
+    return (size, last_modified) == (str(known["size"]), known["last_modified"])
 
 
 class EpaDownloads:
     def __init__(self, http: HttpClient, store: RawFileStore, manifest: RawFileManifest) -> None:
         self.http, self.store, self.manifest = http, store, manifest
 
-    def state(self, url: str, known: dict[str, Row], refresh_all: bool) -> str:
-        head = self.http.request("HEAD", url)
-        if head.status_code == NOT_FOUND:
-            return "not published"
-        return "unchanged" if not refresh_all and is_unchanged(head, known.get(csv_name(url))) else "changed"
-
     def fetch_zip(self, url: str, source: str) -> list[str]:
         response = self.http.request("GET", url)
         archive = zipfile.ZipFile(io.BytesIO(response.content))
         return [self.store.keep(source, name, archive.read(name), response) for name in archive.namelist()]
 
-    def update(self, url: str, source: str, refresh_all: bool) -> str:
-        state = self.state(url, self.manifest.newest_versions(source), refresh_all)
-        if state == "changed":
-            self.fetch_zip(url, source)
-        return state
+    def update(self, url: str, source: str, known: dict[str, Row], refresh_all: bool) -> str:
+        head = self.http.request("HEAD", url)
+        if head.status_code == NOT_FOUND:
+            return "not published"
+        if not refresh_all and is_unchanged(head, known.get(csv_name(url))):
+            return "unchanged"
+        self.fetch_zip(url, source)
+        return "changed"
 
 
 class EpaIngest:
@@ -59,12 +59,13 @@ class EpaIngest:
         return (F.lpad("State Code", 2, "0") == NY_STATE) & F.lpad("County Code", 3, "0").isin(counties)
 
     def read_nyc_rows(self, paths: list[str], counties: list[str]) -> DataFrame:
-        raw = self.spark.read.option("header", True).csv(paths)
+        raw = read_text_csv(self.spark, paths)
         return raw.filter(self.in_nyc(counties)).withColumn("source_file", F.col("_metadata.file_name"))
 
     def update_all(self, urls: list[str], source: str, refresh_all: bool) -> None:
+        known = self.downloads.manifest.newest_versions(source)
         for url in urls:
-            self.run.log.info(f"EPA {csv_name(url)}: {self.downloads.update(url, source, refresh_all)}")
+            self.run.log.info(f"EPA {csv_name(url)}: {self.downloads.update(url, source, known, refresh_all)}")
 
     def load(self, urls: list[str], source: str, table: str, counties: list[str], refresh_all: bool) -> None:
         self.update_all(urls, source, refresh_all)

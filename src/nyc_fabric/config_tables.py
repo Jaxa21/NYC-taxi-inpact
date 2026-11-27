@@ -33,21 +33,16 @@ class ConfigRows:
         self.config = config
 
     def settings(self) -> dict[str, Any]:
-        return {**self.period(), **self.thresholds(), **self.windows(), **self.config.section("epa")["time_zones"]}
-
-    def period(self) -> dict[str, Any]:
-        calendar = self.config.section("calendar")
+        value, calendar = self.config.value, self.config.section("calendar")
         covid = {"covid_start": as_date(calendar["covid_start"]), "covid_end": as_date(calendar["covid_end"])}
-        return {"project_start": self.config.project_start, **covid}
-
-    def thresholds(self) -> dict[str, Any]:
-        value = self.config.value
         shares = {"min_load_ratio": value("bronze", "min_load_ratio"), "low_day_share": value("taxi", "low_day_share")}
+        counts = {
+            "min_coverage_pct": int(value("project", "min_coverage_pct")),
+            "gap_candidate_days": int(value("taxi", "gap_candidate_days")),
+        }
         levels = {name: float(level) for name, level in value("air_quality", "epa_levels").items()}
-        return {"min_coverage_pct": int(value("project", "min_coverage_pct")), **shares, **levels}
-
-    def windows(self) -> dict[str, Any]:
-        return {"gap_candidate_days": int(self.config.value("taxi", "gap_candidate_days"))}
+        time_zones = self.config.section("epa")["time_zones"]
+        return {"project_start": self.config.project_start, **covid, **shares, **counts, **levels, **time_zones}
 
     def names(self) -> dict[str, str]:
         pollutants = {"pm25": PM25, "no2": NO2, "o3": O3}

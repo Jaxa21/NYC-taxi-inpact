@@ -1,9 +1,7 @@
-from typing import Any
-
-from pyspark.sql import DataFrame, Row, SparkSession
+from pyspark.sql import Row, SparkSession
 from pyspark.sql import functions as F
 
-from nyc_fabric.tables import TABLE_FORMAT
+from nyc_fabric.tables import append_table
 from nyc_fabric.taxi.schema import period
 
 TAXI_FILES = "Files/taxi/yellow"
@@ -45,7 +43,5 @@ class TaxiFiles:
 
     def mark(self, files: list[Row], run_id: str) -> None:
         rows = [(file.period, file.path, file.length, file.modificationTime, run_id) for file in files]
-        self.marker_rows(rows).write.format(TABLE_FORMAT).mode("append").saveAsTable(MARKERS)
-
-    def marker_rows(self, rows: list[tuple[Any, ...]]) -> DataFrame:
-        return self.spark.createDataFrame(rows, MARKER_SCHEMA).withColumn("processed_at", F.current_timestamp())
+        markers = self.spark.createDataFrame(rows, MARKER_SCHEMA).withColumn("processed_at", F.current_timestamp())
+        append_table(markers, MARKERS)

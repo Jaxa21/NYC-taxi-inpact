@@ -3,7 +3,7 @@ from pyspark.sql import functions as F
 
 from nyc_fabric.guard import DataChecks
 from nyc_fabric.run import Run
-from nyc_fabric.tables import StagedTables
+from nyc_fabric.tables import StagedTables, read_text_csv
 from nyc_fabric.taxi.files import TaxiFiles
 from nyc_fabric.taxi.labels import REGULAR_CLASSES, TaxiLabeler
 from nyc_fabric.taxi.schema import TaxiSchema, period
@@ -26,7 +26,7 @@ class TaxiZones:
         self.spark, self.staging, self.checks = spark, staging, checks
 
     def read(self, path: str = ZONE_LOOKUP) -> DataFrame:
-        raw = self.spark.read.option("header", True).csv(path)
+        raw = read_text_csv(self.spark, path)
         texts = [F.trim(source).alias(target) for target, source in ZONE_TEXT_COLUMNS.items()]
         return raw.select(F.col("LocationID").cast("int").alias("location_id"), *texts)
 
@@ -66,23 +66,19 @@ class TaxiBatchLoader:
         self.staging.stage(self.hourly(self.staging.stage_name(TRIPS)), HOURLY)
 
     def batch_totals(self, batch: list[Row]) -> list[Row]:
-        places = self.place_totals(batch)
-        return places[0].join(places[1], "period", "full").join(places[2], "period", "full").orderBy("period").collect()
-
-    def place_totals(self, batch: list[Row]) -> list[DataFrame]:
         trips, hourly = [self.spark.table(self.staging.stage_name(table)) for table in (TRIPS, HOURLY)]
-        in_files = totals(self.read(batch).withColumn("period", period()), F.count("*"), F.sum("total_amount"), "files")
+        files = self.read(batch).withColumn("period", period())
+        in_files = totals(files, F.count("*"), F.sum("total_amount"), "files")
         in_trips = totals(trips, F.count("*"), F.sum("total_amount"), "trips")
-        return [in_files, in_trips, totals(hourly, F.sum("records"), F.sum("revenue_usd"), "hourly")]
+        in_hourly = totals(hourly, F.sum("records"), F.sum("revenue_usd"), "hourly")
+        months = in_files.join(in_trips, "period", "full").join(in_hourly, "period", "full")
+        return months.orderBy("period").collect()
 
-    def reconcile(self, batch: list[Row], tolerance: float) -> None:
+    def check_stage(self, batch: list[Row], tolerance: float) -> None:
         months = self.batch_totals(batch)
         same_months = sorted(m.period for m in months) == sorted(f.period for f in batch)
         self.run.require(same_months, f"Staged months differ: {months}")
         self.run.require(all(is_reconciled(month, tolerance) for month in months), f"Rows or amounts differ: {months}")
-
-    def check_stage(self, batch: list[Row], tolerance: float) -> None:
-        self.reconcile(batch, tolerance)
         self.checks.check_grain(self.staging.stage_name(HOURLY), *HOURLY_GRAIN)
 
     def publish(self, batch: list[Row]) -> None:

@@ -4,7 +4,7 @@ import sys
 
 from pyspark.sql import SparkSession
 
-from nyc_fabric.tables import TABLE_FORMAT
+from nyc_fabric.tables import append_table
 
 LOG_TABLE = "ops.run_log"
 LOG_SCHEMA = "run_id string, notebook string, level string, message string, logged_at timestamp"
@@ -54,8 +54,5 @@ class RunLog:
     def save(self) -> None:
         rows = [self.row(record) for record in self.kept.records]
         if rows:
-            self.append(rows)
+            append_table(self.spark.createDataFrame(rows, LOG_SCHEMA), LOG_TABLE)
         del self.kept.records[: len(rows)]
-
-    def append(self, rows: list[tuple[str, str, str, str, dt.datetime]]) -> None:
-        self.spark.createDataFrame(rows, LOG_SCHEMA).write.format(TABLE_FORMAT).mode("append").saveAsTable(LOG_TABLE)

@@ -3,7 +3,7 @@ import re
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from nyc_fabric.tables import TABLE_FORMAT, Audit
+from nyc_fabric.tables import Audit, table_writer
 
 
 def snake_case(df: DataFrame) -> DataFrame:
@@ -17,5 +17,5 @@ class BronzeWriter:
 
     def append(self, df: DataFrame, table: str, source: str) -> None:
         load = {"_loaded_at": F.current_timestamp(), "_load_date": F.current_date(), "_source": F.lit(source)}
-        writer = self.audit.add(df.withColumns(load)).write.format(TABLE_FORMAT).mode("append")
+        writer = table_writer(self.audit.add(df.withColumns(load)), "append")
         writer.option("mergeSchema", "true").partitionBy("_load_date").saveAsTable(table)

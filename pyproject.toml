@@ -3,8 +3,8 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nyc_fabric"
-version = "7.0.0"
+name = "nyc"
+version = "7.1"
 requires-python = ">=3.13"
 dependencies = []
 

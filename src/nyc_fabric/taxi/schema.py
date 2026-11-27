@@ -29,12 +29,6 @@ def period() -> Column:
     return (F.col("year") * 100 + F.col("month")).alias("period")
 
 
-def trip_columns() -> dict[str, Column]:
-    duration = (F.unix_timestamp("dropoff_ts") - F.unix_timestamp("pickup_ts")) / 60
-    dates = {"pickup_date": F.to_date("pickup_ts"), "pickup_hour": F.hour("pickup_ts")}
-    return {"duration_min": duration, **dates, "pickup_dow": F.weekday("pickup_ts") + 1}
-
-
 class TaxiSchema:
     def with_missing_columns(self, raw: DataFrame) -> DataFrame:
         present = {name.lower() for name in raw.columns}
@@ -51,4 +45,11 @@ class TaxiSchema:
         return self.with_timestamps(self.with_missing_columns(raw)).select(*columns, period(), "_source_file")
 
     def with_trip_columns(self, trips: DataFrame) -> DataFrame:
-        return trips.withColumns(trip_columns())
+        return trips.withColumns(
+            {
+                "duration_min": (F.unix_timestamp("dropoff_ts") - F.unix_timestamp("pickup_ts")) / 60,
+                "pickup_date": F.to_date("pickup_ts"),
+                "pickup_hour": F.hour("pickup_ts"),
+                "pickup_dow": F.weekday("pickup_ts") + 1,
+            }
+        )
