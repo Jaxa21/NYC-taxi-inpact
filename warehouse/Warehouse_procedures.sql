@@ -49,6 +49,7 @@ BEGIN
             SELECT p.warehouse_table, c.COLUMN_NAME AS column_name
             FROM Lakehouse_NYC.INFORMATION_SCHEMA.COLUMNS AS c JOIN pairs AS p ON p.lakehouse_table = c.TABLE_NAME
             WHERE c.TABLE_SCHEMA = 'gold' AND c.COLUMN_NAME <> '_run_id'
+              AND LEFT(c.COLUMN_NAME, 5) <> '__mlv'
         ),
         warehouse_columns AS (
             SELECT p.warehouse_table, c.COLUMN_NAME AS column_name
@@ -110,7 +111,7 @@ BEGIN
 
         DELETE FROM dbo.DimFX;
         INSERT INTO dbo.DimFX (date_key, [date], usd_per_eur, is_observed)
-            SELECT date_key, [date], usd_per_eur, is_observed FROM Lakehouse_NYC.gold.dim_fx;
+            SELECT date_key, [date], CAST(usd_per_eur AS decimal(18, 6)), is_observed FROM Lakehouse_NYC.gold.dim_fx;
 
         DELETE FROM dbo.DimGDP;
         INSERT INTO dbo.DimGDP ([year], gdp_usd, gdp_yoy_pct)
@@ -119,7 +120,8 @@ BEGIN
         DELETE FROM dbo.FactTaxiDaily;
         INSERT INTO dbo.FactTaxiDaily (date_key, zone_key, trips, paid_trips, revenue_usd, revenue_eur, fare_usd,
                                        distance_mi, duration_min, _run_id)
-            SELECT date_key, zone_key, trips, paid_trips, revenue_usd, revenue_eur, fare_usd,
+            SELECT date_key, zone_key, trips, paid_trips,
+                   CAST(revenue_usd AS decimal(18, 2)), CAST(revenue_eur AS decimal(18, 2)), CAST(fare_usd AS decimal(18, 2)),
                    distance_mi, duration_min, _run_id
             FROM Lakehouse_NYC.gold.fact_taxi_daily;
 
@@ -130,7 +132,8 @@ BEGIN
         DELETE FROM dbo.FactTaxiTripClass;
         INSERT INTO dbo.FactTaxiTripClass (date_key, trip_class, is_regular, trips, paid_trips, revenue_usd, fare_usd,
                                            distance_mi, duration_min, _run_id)
-            SELECT date_key, trip_class, is_regular, trips, paid_trips, revenue_usd, fare_usd,
+            SELECT date_key, trip_class, is_regular, trips, paid_trips,
+                   CAST(revenue_usd AS decimal(18, 2)), CAST(fare_usd AS decimal(18, 2)),
                    distance_mi, duration_min, _run_id
             FROM Lakehouse_NYC.gold.fact_taxi_trip_class;
 

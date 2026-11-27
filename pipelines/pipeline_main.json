@@ -1,0 +1,523 @@
+{
+    "name": "pipeline_main",
+    "properties": {
+        "activities": [
+            {
+                "name": "Get star state",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "source": {
+                        "type": "DataWarehouseSource",
+                        "sqlReaderStoredProcedureName": "etl.usp_get_state",
+                        "storedProcedureParameters": {
+                            "table_name": {
+                                "type": "String",
+                                "value": "gold.star_schema"
+                            }
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "datasetSettings": {
+                        "annotations": [],
+                        "linkedService": {
+                            "name": "Warehouse_gold",
+                            "properties": {
+                                "annotations": [],
+                                "type": "DataWarehouse",
+                                "typeProperties": {
+                                    "endpoint": "<Warehouse_gold SQL connection string>",
+                                    "artifactId": "<Warehouse_gold>",
+                                    "workspaceId": "<workspace>"
+                                }
+                            }
+                        },
+                        "type": "DataWarehouseTable",
+                        "schema": []
+                    }
+                }
+            },
+            {
+                "name": "Prepare Run",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Get star state",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "<notebook 00_Prepare_Run>",
+                    "workspaceId": "<workspace>",
+                    "parameters": {
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "as_of_date": {
+                            "value": {
+                                "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "lakehouse_name": {
+                            "value": {
+                                "value": "@pipeline().libraryVariables.vl_nyc_lakehouse_name",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Clean taxi trips",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Prepare Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "<notebook 02_Transform_Taxi_Trips>",
+                    "workspaceId": "<workspace>",
+                    "parameters": {
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "as_of_date": {
+                            "value": {
+                                "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "REPROCESS_ALL": {
+                            "value": false,
+                            "type": "bool"
+                        },
+                        "BATCH_SIZE": {
+                            "value": "12",
+                            "type": "int"
+                        },
+                        "lakehouse_name": {
+                            "value": {
+                                "value": "@pipeline().libraryVariables.vl_nyc_lakehouse_name",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Dataflow OpenAQ",
+                "type": "RefreshDataflow",
+                "dependsOn": [
+                    {
+                        "activity": "Prepare Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "dataflowId": "<Dataflow openaq_airquality>",
+                    "workspaceId": "<workspace>",
+                    "notifyOption": "NoNotification",
+                    "dataflowType": "DataflowFabric",
+                    "executeMashupQueriesOnly": true
+                }
+            },
+            {
+                "name": "Ingest EPA and NYCCAS",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Clean taxi trips",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 180,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "<notebook 01_Ingest_New_Sources>",
+                    "workspaceId": "<workspace>",
+                    "parameters": {
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "as_of_date": {
+                            "value": {
+                                "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "REFRESH_ALL": {
+                            "value": false,
+                            "type": "bool"
+                        },
+                        "lakehouse_name": {
+                            "value": {
+                                "value": "@pipeline().libraryVariables.vl_nyc_lakehouse_name",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    },
+                    "sessionTag": "nyc"
+                }
+            },
+            {
+                "name": "Dataflow ECB",
+                "type": "RefreshDataflow",
+                "dependsOn": [
+                    {
+                        "activity": "Prepare Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "dataflowId": "<Dataflow ECB>",
+                    "workspaceId": "<workspace>",
+                    "notifyOption": "NoNotification",
+                    "dataflowType": "DataflowFabric",
+                    "executeMashupQueriesOnly": true
+                }
+            },
+            {
+                "name": "Dataflow WorldBank",
+                "type": "RefreshDataflow",
+                "dependsOn": [
+                    {
+                        "activity": "Prepare Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "dataflowId": "<Dataflow WorldBank raw>",
+                    "workspaceId": "<workspace>",
+                    "notifyOption": "NoNotification",
+                    "dataflowType": "DataflowFabric",
+                    "executeMashupQueriesOnly": true
+                }
+            },
+            {
+                "name": "Refresh Materialized Lake View",
+                "type": "RefreshMaterializedLakeView",
+                "dependsOn": [
+                    {
+                        "activity": "Ingest EPA and NYCCAS",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    },
+                    {
+                        "activity": "Dataflow OpenAQ",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    },
+                    {
+                        "activity": "Dataflow ECB",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    },
+                    {
+                        "activity": "Dataflow WorldBank",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "lakehouseId": "<Lakehouse_NYC>",
+                    "workspaceId": "<workspace>"
+                },
+                "externalReferences": {
+                    "connection": "<connection>"
+                }
+            },
+            {
+                "name": "Verify and record",
+                "type": "TridentNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Refresh Materialized Lake View",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "<notebook 05_Verify_And_Record>",
+                    "workspaceId": "<workspace>",
+                    "parameters": {
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "as_of_date": {
+                            "value": {
+                                "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "lakehouse_name": {
+                            "value": {
+                                "value": "@pipeline().libraryVariables.vl_nyc_lakehouse_name",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Refresh SQL analytics endpoint1",
+                "type": "RefreshSqlEndpoint",
+                "dependsOn": [
+                    {
+                        "activity": "Verify and record",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "sqlEndpointId": "<Lakehouse_NYC SQL analytics endpoint>",
+                    "workspaceId": "<workspace>",
+                    "recreateTables": false
+                },
+                "externalReferences": {
+                    "connection": "<connection>"
+                }
+            },
+            {
+                "name": "Load star schema",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "Refresh SQL analytics endpoint1",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 3,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "storedProcedureName": "etl.usp_load_star_schema",
+                    "storedProcedureParameters": {
+                        "expected_version": {
+                            "value": {
+                                "value": "@activity('Get star state').output.firstRow.version",
+                                "type": "Expression"
+                            },
+                            "type": "Int32"
+                        },
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "String"
+                        }
+                    }
+                },
+                "linkedService": {
+                    "name": "Warehouse_gold",
+                    "properties": {
+                        "annotations": [],
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                            "endpoint": "<Warehouse_gold SQL connection string>",
+                            "artifactId": "<Warehouse_gold>",
+                            "workspaceId": "<workspace>"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Air ingestion failed",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Ingest EPA and NYCCAS",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "message": " EPA/NYCCAS ingestion failed ,the views used the last complete loads",
+                    "errorCode": "f002"
+                }
+            },
+            {
+                "name": "Worldbank ingestion failed",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Dataflow WorldBank",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "message": "WorldBank ingestion failed, the views used the last complete loads",
+                    "errorCode": "f004"
+                }
+            },
+            {
+                "name": "Ingestion of ECB failed",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Dataflow ECB",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "message": "ECB Ingestion failed , the views used the last complete loads",
+                    "errorCode": "f003"
+                }
+            },
+            {
+                "name": "Openaq ingestion failed",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Dataflow OpenAQ",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "typeProperties": {
+                    "message": "OpenAQ ingestion failed ,the views used the last complete loads",
+                    "errorCode": "f001"
+                }
+            }
+        ],
+        "concurrency": 1,
+        "libraryVariables": {
+            "vl_nyc_lakehouse_name": {
+                "type": "String",
+                "variableName": "lakehouse_name",
+                "libraryName": "vl_nyc"
+            },
+            "vl_nyc_warehouse": {
+                "type": "Object",
+                "variableName": "warehouse",
+                "libraryName": "vl_nyc"
+            }
+        }
+    }
+}

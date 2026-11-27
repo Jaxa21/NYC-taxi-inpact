@@ -1,13 +1,16 @@
 import builtins
 import datetime as dt
-from typing import Any
+from typing import Any, Protocol, cast
 
 from pyspark.sql import SparkSession
 
+from nyc_fabric.config import ProjectConfig
 from nyc_fabric.errors import DataQualityError
 from nyc_fabric.log import RunLog
+from nyc_fabric.session import SessionSettings
 
 ErrorType = type[BaseException]
+VARIABLE_LIBRARY = "vl_nyc"
 
 
 def new_run_id(run_id: str) -> str:
@@ -62,3 +65,24 @@ class Run:
     def finish(self) -> None:
         self.log.info(f"{self.log.notebook} finished")
         self.log.save()
+
+
+class VariableLibrary(Protocol):
+    config_file: str
+    reference_folder: str
+
+
+def variable_library(notebookutils: Any) -> VariableLibrary:
+    return cast(VariableLibrary, notebookutils.variableLibrary.getLibrary(VARIABLE_LIBRARY))
+
+
+def notebook_config(spark: SparkSession, notebookutils: Any) -> ProjectConfig:
+    SessionSettings(spark).apply()
+    return ProjectConfig.from_file(variable_library(notebookutils).config_file)
+
+
+def start_notebook(
+    spark: SparkSession, notebookutils: Any, run_id: str, notebook: str, as_of_date: str
+) -> tuple[Run, ProjectConfig]:
+    config = notebook_config(spark, notebookutils)
+    return Run.start(spark, run_id, notebook, as_of_date, config.version), config

@@ -36,7 +36,7 @@ CREATE TABLE dbo.DimZone (
 CREATE TABLE dbo.DimFX (
     date_key     int    NOT NULL,
     [date]       date   NULL,
-    usd_per_eur  float  NULL,
+    usd_per_eur  decimal(18, 6)  NULL,
     is_observed  bit    NULL
 );
 CREATE TABLE dbo.DimGDP (
@@ -49,9 +49,9 @@ CREATE TABLE dbo.FactTaxiDaily (
     zone_key      int          NOT NULL,
     trips         bigint       NULL,
     paid_trips    bigint       NULL,
-    revenue_usd   float        NULL,
-    revenue_eur   float        NULL,
-    fare_usd      float        NULL,
+    revenue_usd   decimal(18, 2) NULL,
+    revenue_eur   decimal(18, 2) NULL,
+    fare_usd      decimal(18, 2) NULL,
     distance_mi   float        NULL,
     duration_min  float        NULL,
     _run_id       varchar(50)  NULL
@@ -68,8 +68,8 @@ CREATE TABLE dbo.FactTaxiTripClass (
     is_regular    bit          NULL,
     trips         bigint       NULL,
     paid_trips    bigint       NULL,
-    revenue_usd   float        NULL,
-    fare_usd      float        NULL,
+    revenue_usd   decimal(18, 2) NULL,
+    fare_usd      decimal(18, 2) NULL,
     distance_mi   float        NULL,
     duration_min  float        NULL,
     _run_id       varchar(50)  NULL

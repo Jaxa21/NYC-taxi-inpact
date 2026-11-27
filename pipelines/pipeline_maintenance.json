@@ -1,0 +1,54 @@
+{
+    "name": "pipeline_maintenance",
+    "properties": {
+        "activities": [
+            {
+                "name": "Maintenance",
+                "type": "TridentNotebook",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "typeProperties": {
+                    "notebookId": "<notebook 08_Maintenance>",
+                    "workspaceId": "<workspace>",
+                    "parameters": {
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "as_of_date": {
+                            "value": {
+                                "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        },
+                        "lakehouse_name": {
+                            "value": {
+                                "value": "@pipeline().libraryVariables.vl_nyc_lakehouse_name",
+                                "type": "Expression"
+                            },
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        ],
+        "concurrency": 1,
+        "libraryVariables": {
+            "vl_nyc_lakehouse_name": {
+                "type": "String",
+                "variableName": "lakehouse_name",
+                "libraryName": "vl_nyc"
+            }
+        }
+    }
+}
